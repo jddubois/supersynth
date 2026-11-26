@@ -42,6 +42,7 @@ fn detect() -> u8 {
 /// Decide the instruction set now (allocates to read the environment: call it off the audio
 /// thread, e.g. when an engine is created).
 pub fn init() {
+    crate::voice::osc_a64::init();
     if MODE.load(Ordering::Relaxed) == UNKNOWN {
         MODE.store(detect(), Ordering::Relaxed);
     }

@@ -1908,6 +1908,39 @@ impl SpectralVoice {
                 tgt_l[i] *= self.st_lc[i];
             }
         }
+        if super::osc_a64::enabled() {
+            // the same, hand-written in AArch64 assembly (a prototype; bit-identical)
+            let args = super::osc_a64::OscArgs {
+                re: self.re.as_mut_ptr(),
+                im: self.im.as_mut_ptr(),
+                gl: self.gl.as_mut_ptr(),
+                gr: self.gr.as_mut_ptr(),
+                grs: self.grs.as_mut_ptr(),
+                gls: self.gls.as_mut_ptr(),
+                pend: self.pend.as_mut_ptr(),
+                base_w: self.base_w.as_ptr(),
+                jstep: jstep.as_ptr(),
+                tgt_l: tgt_l.as_ptr(),
+                tgt_r: tgt_r.as_ptr(),
+                tgt_s: tgt_s.as_ptr(),
+                tgt_ls: tgt_ls.as_ptr(),
+                acc_l: sc.acc_l.as_mut_ptr() as *mut f32,
+                acc_r: sc.acc_r.as_mut_ptr() as *mut f32,
+                out_l: out_l.as_mut_ptr(),
+                out_r: out_r.as_mut_ptr(),
+                kp,
+                n,
+                k,
+                ratio,
+                inv_n,
+                mode: if self.has_lph { 2 } else if self.has_st { 1 } else { 0 },
+                nf: n as f32,
+                consts: super::osc_a64::CONSTS.as_ptr(),
+            };
+            // SAFETY: the voice's arrays hold MAX_PARTIALS ≥ kp, the scratch BLOCK ≥ n rows,
+            // `out_*` at least n samples
+            unsafe { super::osc_a64::run(&args) };
+        } else {
         let acc_l = &mut sc.acc_l;
         let acc_r = &mut sc.acc_r;
         acc_l[..n].fill([0.0; LANES]);
@@ -2039,6 +2072,7 @@ impl SpectralVoice {
         // each sample: its lanes summed in order
         sum_lanes(&acc_l[..n], out_l);
         sum_lanes(&acc_r[..n], out_r);
+        }
 
         // ── noise band powers (summed by the part's noise generator) ─────────
         let nb = self.nb;
