@@ -44,7 +44,9 @@ INSTRUMENTS: dict[str, dict] = {
     'salamander-grand': dict(
         display='Concert Grand Piano (Yamaha C5, Salamander)', family='keyboard', kind='decaying', source=CC_BY_SALAMANDER,
         files=[f'{SALAMANDER}/[A-G]*v*.wav'], layer_regex=r'v(\d+)\.wav$', layer_velocities=SALAMANDER_VELOCITIES,
-        periods=4.0, transient=True, max_partials=512, free_partials=24, max_stiffness=0.05,
+        # C8's recordings sound near C#8 (4433 Hz, a semitone above the stretch of the keys below
+        # it): A7 plays the top three keys
+        exclude=r'^C8v', smooth_tuning=True, centre_image=True, periods=4.0, transient=True, max_partials=512, free_partials=24, max_stiffness=0.05,
         params=dict(tuning='recorded', releaseMode='damper', damper=PIANO_DAMPER, undampedFrom=89, keyPan=0.55, spread=0.35,
                     reverb='hall', reverbSend=0.16, formant=0.0),
     ),
@@ -414,11 +416,13 @@ for _rid, _parent, _glob, _lre in [
         params=dict(releaseMode='ringout', spread=0.3, releaseOf=_parent, tuning='recorded'),
     )
 
-# Salamander's key-up sounds are recorded on every key, one layer: rel1 (A0) … rel88 (C8)
+# Salamander's key-up sounds are recorded on every key, one layer: rel1 (A0) … rel88 (C8). They
+# are recorded as loud as a fortissimo note: the library plays them 37 dB down (the instrument's
+# release layer has gain -37)
 INSTRUMENTS['salamander-grand-release'] = dict(
     display=f'{INSTRUMENTS["salamander-grand"]["display"]} — release noise', family='keyboard', kind='decaying',
     source=CC_BY_SALAMANDER, files=[f'{SALAMANDER}/rel*.wav'], note_number_regex=r'^rel(\d+)\.wav$', note_offset=20,
-    periods=4.0, transient=True, transient_max_s=0.1, max_partials=48, fixed_gain_from='salamander-grand',
+    pin_to_key=True, periods=4.0, transient=True, transient_max_s=0.1, max_partials=48, fixed_gain_from='salamander-grand',
     params=dict(releaseMode='ringout', spread=0.3, releaseOf='salamander-grand', tuning='recorded'),
 )
 

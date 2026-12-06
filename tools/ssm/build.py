@@ -26,7 +26,7 @@ from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
 
-from analysis import NOISE_EDGES, Zone, analyze_zone, hz_to_midi, note_name_to_midi
+from analysis import NOISE_EDGES, Zone, analyze_zone, hz_to_midi, midi_to_hz, note_name_to_midi
 from paths import PACKAGES_DIR, DATA_ROOT, existing_model_path, is_committed_location, model_package, model_path
 
 DATA = os.path.join(DATA_ROOT, 'samples')
@@ -292,6 +292,66 @@ def wav_cue_seconds(path: str) -> float | None:
     return cue / sr if (cue is not None and sr) else None
 
 
+# The partials a key's pitch is heard from (and tuned by): the fundamental in the treble, the
+# 2nd-4th or 3rd-6th partials in the bass, whose fundamentals are weak
+def _tuning_partials(key: int) -> list[int]:
+    return [1] if key >= 84 else [1, 2] if key >= 60 else [2, 3, 4] if key >= 48 else [3, 4, 5, 6]
+
+
+def smooth_tuning(zones: list[tuple[int, float, np.ndarray]]) -> list[float]:
+    """A freshly tuned piano: each zone's f0 (key, f0, partial ratios) moved so the pitch its
+    partials give follows a smooth stretch curve, a cubic fitted to the keys' own (median over
+    the layers), with A4 at 440 Hz. Keeps the instrument's stretch and drops the tuning errors
+    of single keys (a few cents in a well-kept piano)."""
+    def heard(key, f0, ratios):     # cents from equal temperament
+        ks = [k for k in _tuning_partials(key) if k <= len(ratios)] or [1]
+        return float(np.median([1200 * math.log2(f0 * ratios[k - 1] / k / midi_to_hz(key)) for k in ks]))
+    cents = [heard(*z) for z in zones]
+    keys = sorted({z[0] for z in zones})
+    med = [float(np.median([c for z, c in zip(zones, cents) if z[0] == k])) for k in keys]
+    fit = np.polyfit(np.array(keys, float) - 69, med, 3) if len(keys) > 4 else np.zeros(1)
+    curve = lambda k: float(np.polyval(fit, k - 69) - np.polyval(fit, 0))
+    return [f0 * 2 ** ((curve(key) - c) / 1200) for (key, f0, _), c in zip(zones, cents)]
+
+
+def recorded_ild(path: str) -> float:
+    """A stereo recording's left/right level difference (dB, left louder > 0) over its first 0.6 s."""
+    import soundfile as sf
+    x, sr = sf.read(path, always_2d=True)
+    if x.shape[1] < 2:
+        return 0.0
+    a = np.abs(x).max(axis=1)
+    s = x[int(np.argmax(a > a.max() * 0.05)):][:int(0.6 * sr)]
+    return float(10 * math.log10((np.mean(s[:, 0] ** 2) + 1e-20) / (np.mean(s[:, 1] ** 2) + 1e-20)))
+
+
+def centring_gains(ild: float) -> tuple[float, float]:
+    """Left and right gains that take a level difference of `ild` dB out, at the same power."""
+    return math.sqrt((1 + 10 ** (-ild / 10)) / 2), math.sqrt((1 + 10 ** (ild / 10)) / 2)
+
+
+def centre_image(z: Zone) -> float:
+    """Centres a zone's stereo image: its recording's overall left/right difference taken out of
+    the time-varying image, the static one and the recorded onset; how the image differs from
+    partial to partial stays. Microphones close over the strings give each note an image of its
+    own (Salamander: from 6 dB left to 14 dB right between neighbouring recorded keys); the
+    model's keyPan then places the notes evenly from bass to treble."""
+    ild = recorded_ild(z.source)
+    gl, gr = centring_gains(ild)
+    st = z.meta.get('stereo_t')
+    if st is not None:
+        z.meta['stereo_t'] = (st[0] - ild,) + tuple(st[1:])
+    img = z.meta.get('stereo')
+    if img is not None:
+        l, r = np.asarray(img[0]) * gl, np.asarray(img[1]) * gr
+        n = np.sqrt((l * l + r * r) / 2)
+        n[n == 0] = 1.0
+        z.meta['stereo'] = (l / n, r / n) + tuple(img[2:])
+    if z.transient is not None and z.transient_r is not None:
+        z.transient, z.transient_r = z.transient * gl, z.transient_r * gr
+    return ild
+
+
 def collect(spec: dict) -> list[tuple[str, int, str]]:
     files = []
     for pat in spec['files']:
@@ -417,6 +477,14 @@ def build(inst_id: str, spec: dict, workers: int = min(4, os.cpu_count() or 4), 
     if not zones:
         check_losses(inst_id, items, set(), lost)
         raise RuntimeError(f'{inst_id}: every recording failed analysis')
+    if spec.get('pin_to_key'):
+        # unpitched key noises (a piano's key-up thump): the pitch found in one is a guess, often
+        # an octave or a semitone out, so each zone sits on its own key, its partials kept at the
+        # frequencies the analysis found
+        for z in zones:
+            f = midi_to_hz(z.nominal_note)
+            z.ratios = z.ratios * (z.f0 / f)
+            z.f0 = f
 
     # octave consistency: all zones of an instrument share one naming convention
     offs = [round((hz_to_midi(z.f0) - z.nominal_note) / 12) * 12 for z in zones]
@@ -453,6 +521,12 @@ def build(inst_id: str, spec: dict, workers: int = min(4, os.cpu_count() or 4), 
         mod, fn = spec['zone_hook'].rsplit('.', 1)
         hook = getattr(importlib.import_module(mod), fn)
         zones = [hook(z) for z in zones]
+    if spec.get('smooth_tuning'):
+        for z, f0 in zip(zones, smooth_tuning([(z.nominal_note + med, z.f0, z.ratios) for z in zones])):
+            z.f0 = f0
+    if spec.get('centre_image'):
+        for z in zones:
+            centre_image(z)
 
     # dynamic layers ordered by loudness (peak level, robust to decay length)
     layer_names = sorted({z.layer for z in zones})
