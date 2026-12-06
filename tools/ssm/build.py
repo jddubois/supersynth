@@ -311,6 +311,14 @@ def collect(spec: dict) -> list[tuple[str, int, str]]:
                 continue
             out.append((f, int(m.group(1)) + spec.get('note_offset', 0), 'main'))
             continue
+        if spec.get('note_number_regex'):
+            # the key's number in the file name (Salamander's rel1…rel88: note_offset 20)
+            m = re.search(spec['note_number_regex'], base)
+            if not m:
+                continue
+            m2 = lay_re.search(base)
+            out.append((f, int(m.group(1)) + spec.get('note_offset', 0), m2.group(1) if m2 else 'main'))
+            continue
         if spec.get('note_regex'):
             m = re.search(spec['note_regex'], base)
             if not m:

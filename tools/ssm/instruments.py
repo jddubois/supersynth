@@ -16,7 +16,14 @@ VSCO = 'VSCO-2-CE'
 CC0_VCSL = 'Analysed from the Versilian Community Sample Library (CC0)'
 CC0_VSCO = 'Analysed from VSCO 2 Community Edition (CC0)'
 COMPUTED_ROCKSYNTH = 'Analysed from tones computed by tools/ssm/rocksynth.py (no recordings)'
+CC_BY_SALAMANDER = 'Analysed from the Salamander Grand Piano V3 by Alexander Holm (CC BY 3.0)'
 CC0_FREEPATS = 'Analysed from the FreePats rock organ emulation by the Strix SoundFont Team (CC0)'
+
+SALAMANDER = 'Salamander/48khz24bit'
+# Salamander's 16 layers at the velocities its own SFZ plays them (the middle of each layer's
+# range there), so a medium touch plays the medium recordings and not the softest ones
+SALAMANDER_VELOCITIES = {str(i + 1): v for i, v in enumerate(
+    [14, 31, 36, 40, 45, 49, 54, 61, 69, 77, 85, 93, 101, 109, 117, 124])}
 
 RR_EXTRA = r'(_rr[2-9]|_RR[2-9]|_0[2-9][_.]|_var[2-9])'
 
@@ -31,6 +38,13 @@ INSTRUMENTS: dict[str, dict] = {
         display='Concert Grand Piano (Steinway B)', family='keyboard', kind='decaying', source=CC0_VCSL,
         files=[f'{VCSL}/Chordophones/Zithers/Grand Piano, Steinway B/NoSus/*.wav'],
         layer_regex=r'_vl(\d)_', exclude=RR_EXTRA, periods=4.0, transient=True, max_partials=512, free_partials=24, max_stiffness=0.05,
+        params=dict(tuning='recorded', releaseMode='damper', damper=PIANO_DAMPER, undampedFrom=89, keyPan=0.55, spread=0.35,
+                    reverb='hall', reverbSend=0.16, formant=0.0),
+    ),
+    'salamander-grand': dict(
+        display='Concert Grand Piano (Yamaha C5, Salamander)', family='keyboard', kind='decaying', source=CC_BY_SALAMANDER,
+        files=[f'{SALAMANDER}/[A-G]*v*.wav'], layer_regex=r'v(\d+)\.wav$', layer_velocities=SALAMANDER_VELOCITIES,
+        periods=4.0, transient=True, max_partials=512, free_partials=24, max_stiffness=0.05,
         params=dict(tuning='recorded', releaseMode='damper', damper=PIANO_DAMPER, undampedFrom=89, keyPan=0.55, spread=0.35,
                     reverb='hall', reverbSend=0.16, formant=0.0),
     ),
@@ -399,6 +413,14 @@ for _rid, _parent, _glob, _lre in [
         **({'layer_regex': _lre} if _lre else {}),
         params=dict(releaseMode='ringout', spread=0.3, releaseOf=_parent, tuning='recorded'),
     )
+
+# Salamander's key-up sounds are recorded on every key, one layer: rel1 (A0) … rel88 (C8)
+INSTRUMENTS['salamander-grand-release'] = dict(
+    display=f'{INSTRUMENTS["salamander-grand"]["display"]} — release noise', family='keyboard', kind='decaying',
+    source=CC_BY_SALAMANDER, files=[f'{SALAMANDER}/rel*.wav'], note_number_regex=r'^rel(\d+)\.wav$', note_offset=20,
+    periods=4.0, transient=True, transient_max_s=0.1, max_partials=48, fixed_gain_from='salamander-grand',
+    params=dict(releaseMode='ringout', spread=0.3, releaseOf='salamander-grand', tuning='recorded'),
+)
 
 # ── Piotr Grabowski's free sample sets — every stop as the sample set plays it ─────
 # (piotr.py: stop catalogues in piotr_organs/<organ>.json, recordings rendered per key)
