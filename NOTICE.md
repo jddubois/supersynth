@@ -1,16 +1,21 @@
 # Third-party material
 
 The instrument models are spectral analyses (partial envelopes, noise spectra and short attack
-excerpts) of the following recordings. The CC0 models ship in `@supersynth/instruments`
-(`packages/instruments/`, installed with supersynth); each organ sample set ships in an npm
-package of its own (`@supersynth/organ-<id>`, source in `packages/organ-<id>/`), which carries
-its own NOTICE.md and license.
+excerpts) of the following recordings. The core models ship in `@supersynth/instruments`
+(`packages/instruments/`, installed with supersynth), all CC0 but the Salamander piano (CC BY
+3.0); each organ sample set ships in an npm package of its own (`@supersynth/organ-<id>`,
+source in `packages/organ-<id>/`), which carries its own NOTICE.md and license.
 
 ## Versilian Community Sample Library (VCSL)
 Versilian Studios LLC — https://github.com/sgossner/VCSL — **CC0 1.0** (public domain).
 Models: grand-piano, upright-piano, harpsichord, harpsichord-flemish (and their `*-release`
 key-up models), pipe-organ, pipe-organ-soft, pipe-organ-pedal, pipe-organ-pedal-soft,
 renaissance-organ-*, harp, tenor-sax, marimba, vibraphone, xylophone, glockenspiel, tubular-bells.
+
+## Salamander Grand Piano V3
+Alexander Holm — https://freepats.zenvoid.org/Piano/acoustic-grand-piano.html — **CC BY 3.0**
+(credit "Salamander Grand Piano by Alexander Holm"). A Yamaha C5 grand.
+Models: salamander-grand, salamander-grand-release (in `@supersynth/instruments` 0.5.2 and later).
 
 ## VSCO 2 Community Edition
 Versilian Studios LLC — https://github.com/sgossner/VSCO-2-CE — **CC0 1.0** (public domain).

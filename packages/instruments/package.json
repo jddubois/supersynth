@@ -1,8 +1,8 @@
 {
   "name": "@supersynth/instruments",
-  "version": "0.5.1",
-  "description": "The core instrument models for supersynth: piano, harpsichord, strings, winds, brass, mallets, the VCSL organs and a rock organ, analysed from CC0 recordings, and a rock synth (installed with supersynth)",
-  "license": "CC0-1.0",
+  "version": "0.5.2",
+  "description": "The core instrument models for supersynth: pianos (among them the Salamander Yamaha C5, CC BY 3.0), harpsichord, strings, winds, brass, mallets, the VCSL organs and a rock organ, analysed from CC0 recordings, and a rock synth (installed with supersynth)",
+  "license": "CC0-1.0 AND CC-BY-3.0",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/jddubois/supersynth.git",
@@ -22,6 +22,7 @@
     "piano",
     "orchestra",
     "vcsl",
+    "salamander",
     "freepats",
     "vsco"
   ]
